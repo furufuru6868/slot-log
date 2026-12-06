@@ -1,158 +1,529 @@
- 
+
 <!DOCTYPE html>
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#101114">
 <title>SLOT LOG</title>
 <style>
+:root{
+ --bg:#101114;
+ --card:#202329;
+ --green:#45db96;
+ --red:#ff7171;
+ --muted:#a4a9b3;
+}
 *{box-sizing:border-box}
-body{background:#101114;color:#fff;font-family:-apple-system,BlinkMacSystemFont,sans-serif;margin:0;padding:20px}
-h1{letter-spacing:3px;margin-bottom:4px}
-.subtitle{color:#45db96;font-size:11px;letter-spacing:2px;margin-bottom:24px}
-.card{background:#202329;border-radius:16px;padding:18px;margin-bottom:16px}
-.label{color:#a4a9b3;font-size:13px}
-.total{font-size:36px;font-weight:bold;margin:12px 0}
-.green{color:#45db96}
-.red{color:#ff7171}
-input,button{font:inherit;width:100%;padding:12px;border-radius:9px;margin:6px 0 12px}
-input{background:#101114;color:#fff;border:1px solid #42464d}
-button{background:#45db96;color:#101114;border:0;font-weight:bold}
-.record{border-bottom:1px solid #42464d;padding:12px 0;overflow-wrap:anywhere}
-.record small{color:#a4a9b3}
-.delete{background:#35383e;color:#ff7171;width:auto;font-size:12px;padding:8px}
+body{
+ margin:0;
+ background:var(--bg);
+ color:white;
+ font-family:-apple-system,BlinkMacSystemFont,sans-serif;
+ padding:calc(20px + env(safe-area-inset-top)) 16px calc(100px + env(safe-area-inset-bottom));
+}
+h1{font-size:30px;letter-spacing:3px;margin:0}
+h2{font-size:19px;margin:0 0 16px}
+h3{font-size:16px}
+p{overflow-wrap:anywhere}
+.subtitle{color:var(--green);font-size:10px;letter-spacing:2px;margin:8px 0 24px}
+.card{background:var(--card);padding:18px;border-radius:18px;margin-bottom:16px;min-width:0}
+.label,small{color:var(--muted);font-size:12px}
+.total{font-size:34px;font-weight:bold;margin:10px 0}
+.green{color:var(--green)}
+.red{color:var(--red)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+input,textarea,select,button{font:inherit;min-width:0;max-width:100%}
+input,textarea,select{
+ display:block;width:100%;padding:12px;
+ background:var(--bg);color:white;
+ border:1px solid #42464d;border-radius:9px;
+ margin:7px 0 15px;font-size:16px;
+}
+input[type=date]{appearance:none;-webkit-appearance:none;min-height:46px}
+button{
+ border:0;border-radius:10px;padding:12px;
+ background:var(--green);color:#101114;font-weight:bold;
+}
+.full{width:100%;margin-top:8px}
+.secondary{background:#35383e;color:white}
+.danger{background:#35383e;color:var(--red)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.record{border-bottom:1px solid #42464d;padding:14px 0;overflow-wrap:anywhere}
+.actions{display:flex;gap:8px;margin-top:12px}
+.actions button{font-size:12px;padding:8px 14px}
+.page{display:none}
+.page.active{display:block}
+nav{
+ position:fixed;bottom:0;left:0;right:0;
+ display:flex;background:#191b20;
+ border-top:1px solid #35383e;
+ padding:8px 4px calc(8px + env(safe-area-inset-bottom));
+ z-index:100;
+}
+nav button{
+ flex:1;background:transparent;color:var(--muted);
+ font-size:10px;padding:6px 0;
+}
+nav button.active{color:var(--green)}
+nav span{display:block;font-size:23px;margin-bottom:5px}
+.calendar{
+ display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;
+}
+.week{text-align:center;color:var(--muted);font-size:11px;padding:6px 0}
+.day{
+ background:#15171b;color:white;min-height:57px;
+ padding:6px 1px;font-size:12px;font-weight:normal;
+}
+.day.selected{outline:2px solid var(--green);outline-offset:-2px}
+.day small{display:block;font-size:9px;margin-top:8px}
+.blank{min-height:57px}
+svg{display:block;width:100%;height:auto}
+.notice{font-size:12px;color:var(--muted);line-height:1.7}
 </style>
 </head>
 <body>
+<header>
 <h1>SLOT LOG</h1>
-<div class="subtitle">RECORD. MANAGE. REVIEW.</div>
+<div class="subtitle">RECORD. MANAGE. REVIEW. / V0.2</div>
+</header>
 
+<section id="home" class="page active">
 <div class="card">
 <div class="label">今月のメダル収支</div>
 <div id="monthly" class="total">0 枚</div>
+<div class="grid">
+<div>
 <div class="label">年間収支</div>
-<h2 id="yearly">0 枚</h2>
-<div class="label">生涯収支</div>
-<h2 id="lifetime">0 枚</h2>
+<h3 id="yearly">0 枚</h3>
 </div>
+<div>
+<div class="label">生涯収支</div>
+<h3 id="lifetime">0 枚</h3>
+</div>
+</div>
+<div class="label">本日の収支</div>
+<h3 id="daily">0 枚</h3>
+</div>
+<button class="full" onclick="newRecord()">＋ 収支を登録する</button>
+<div class="card" style="margin-top:16px">
+<h2>最近の記録</h2>
+<div id="recent"></div>
+</div>
+</section>
 
+<section id="calendarPage" class="page">
 <div class="card">
-<h2>収支登録</h2>
+<div class="row">
+<button class="secondary" onclick="moveMonth(-1)">‹</button>
+<strong id="monthTitle"></strong>
+<button class="secondary" onclick="moveMonth(1)">›</button>
+</div>
+<p id="calendarTotal"></p>
+<div id="calendar" class="calendar"></div>
+</div>
+<div class="card">
+<h2 id="dayTitle">日別収支</h2>
+<div id="dayRecords"></div>
+<button class="full" onclick="newRecord(selectedDay)">この日の収支を登録</button>
+</div>
+</section>
+
+<section id="entry" class="page">
+<div class="card">
+<h2 id="formTitle">収支登録</h2>
 <form id="form">
 <label>日付</label>
 <input id="date" type="date" required>
 <label>店舗名</label>
-<input id="shop" placeholder="店舗名を入力" required>
+<input id="shop" required maxlength="100" placeholder="店舗名">
 <label>機種名</label>
-<input id="machine" placeholder="機種名を入力" required>
+<input id="machine" required maxlength="100" placeholder="機種名">
+<div class="grid">
+<div>
 <label>投資枚数</label>
-<input id="invest" type="number" min="0" step="1" required>
+<input id="invest" type="number" min="0" max="10000000" step="1" inputmode="numeric" required>
+</div>
+<div>
 <label>回収枚数</label>
-<input id="collect" type="number" min="0" step="1" required>
+<input id="collect" type="number" min="0" max="10000000" step="1" inputmode="numeric" required>
+</div>
+</div>
 <label>メモ</label>
-<input id="memo" placeholder="自由記入">
-<button type="submit">＋ 収支を保存</button>
+<textarea id="memo" rows="3" maxlength="2000" placeholder="自由記入"></textarea>
+<div class="label">メダル収支</div>
+<div id="preview" class="total">0 枚</div>
+<button type="submit" class="full">収支を保存</button>
+<button type="button" class="secondary full" onclick="newRecord()">入力をリセット</button>
 </form>
 </div>
+</section>
 
+<section id="analysis" class="page">
 <div class="card">
-<h2>収支履歴</h2>
-<div id="history"></div>
+<h2>累積収支グラフ</h2>
+<select id="period" onchange="renderAnalysis()">
+<option value="month">今月</option>
+<option value="year">今年</option>
+<option value="all">生涯</option>
+</select>
+<div id="graphTotal" class="total"></div>
+<div id="graph"></div>
 </div>
+<div class="card">
+<h2>機種別収支</h2>
+<div id="machineStats"></div>
+</div>
+<div class="card">
+<h2>全収支履歴</h2>
+<div id="allRecords"></div>
+</div>
+</section>
+
+<section id="settings" class="page">
+<div class="card">
+<h2>データ管理</h2>
+<p class="notice">収支データはこの端末内に保存されています。定期的にバックアップしてください。</p>
+<button class="full" onclick="backup()">バックアップを保存</button>
+<button class="secondary full" onclick="$('restoreFile').click()">バックアップから復元</button>
+<input id="restoreFile" type="file" accept=".json,application/json" hidden style="display:none">
+<p class="notice">復元すると現在の記録がバックアップの内容に置き換わります。</p>
+<div id="recordCount"></div>
+</div>
+<div class="card">
+<h2>貯メダル管理</h2>
+<p class="notice">店舗別残高・現金収支・交換率設定は今後のアップデートで追加予定です。</p>
+</div>
+<div class="card">
+<h2>SLOT LOG</h2>
+<p>Version 0.2</p>
+</div>
+</section>
+
+<nav>
+<button data-page="home" class="active" onclick="show('home')"><span>⌂</span>ホーム</button>
+<button data-page="calendarPage" onclick="show('calendarPage')"><span>▦</span>カレンダー</button>
+<button data-page="entry" onclick="newRecord()"><span>⊕</span>登録</button>
+<button data-page="analysis" onclick="show('analysis')"><span>▥</span>分析</button>
+<button data-page="settings" onclick="show('settings')"><span>⚙</span>設定</button>
+</nav>
 
 <script>
-const $ = id => document.getElementById(id);
-const key = "slotlog_records_v1";
-let records = [];
-try {
- records = JSON.parse(localStorage.getItem(key) || "[]");
-} catch(e) {
- alert("保存データを読み込めませんでした");
+const $=id=>document.getElementById(id);
+const key="slotlog_records_v1";
+let records=[];
+let readError=false;
+let editing=null;
+
+function valid(r){
+ return r && typeof r.id==="string" &&
+ typeof r.date==="string" &&
+ /^\d{4}-\d{2}-\d{2}$/.test(r.date) &&
+ Number.isFinite(Date.parse(r.date)) &&
+ typeof r.shop==="string" &&
+ typeof r.machine==="string" &&
+ typeof r.memo==="string" &&
+ Number.isSafeInteger(r.invest) && r.invest>=0 &&
+ Number.isSafeInteger(r.collect) && r.collect>=0;
 }
-function today(){
- const d = new Date();
- return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
+function validList(a){
+ return Array.isArray(a) && a.every(valid) &&
+ new Set(a.map(r=>r.id)).size===a.length;
 }
-$("date").value = today();
-function save(next){
+try{
+ const data=JSON.parse(localStorage.getItem(key)||"[]");
+ if(!validList(data))throw Error();
+ records=data;
+}catch(e){
+ readError=true;
+ alert("保存データを読み込めません。上書きを停止しました。");
+}
+function dateStr(d){
+ return [d.getFullYear(),
+ String(d.getMonth()+1).padStart(2,"0"),
+ String(d.getDate()).padStart(2,"0")].join("-");
+}
+const today=()=>dateStr(new Date());
+let cursor=new Date();
+cursor.setDate(1);
+let selectedDay=today();
+
+function save(next,restore=false){
+ if(readError&&!restore){
+  alert("読み込みエラーのため保存できません");
+  return false;
+ }
  try{
   localStorage.setItem(key,JSON.stringify(next));
   records=next;
+  readError=false;
   return true;
  }catch(e){
-  alert("保存できませんでした");
+  alert("保存に失敗しました");
   return false;
  }
 }
-function format(n){
- return (n>0?"+":"")+n.toLocaleString()+" 枚";
+const net=r=>r.collect-r.invest;
+const sum=a=>a.reduce((s,r)=>s+net(r),0);
+const fmt=n=>(n>0?"+":"")+n.toLocaleString()+" 枚";
+const color=n=>n>0?"green":n<0?"red":"";
+function amount(id,n){
+ $(id).textContent=fmt(n);
+ $(id).classList.remove("green","red");
+ if(color(n))$(id).classList.add(color(n));
 }
-function display(id,n){
- $(id).textContent=format(n);
- $(id).className=(id==="monthly"?"total ":"")+(n>=0?"green":"red");
+function show(id){
+ document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id===id));
+ document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===id));
+ render();
+ window.scrollTo(0,0);
 }
-function render(){
- const now=today();
- let month=0,year=0,all=0;
- records.forEach(r=>{
-  const n=r.collect-r.invest;
-  all+=n;
-  if(r.date.startsWith(now.slice(0,4)))year+=n;
-  if(r.date.startsWith(now.slice(0,7)))month+=n;
- });
- display("monthly",month);
- display("yearly",year);
- display("lifetime",all);
- $("history").replaceChildren();
- if(!records.length){
-  $("history").textContent="まだ記録がありません";
+function newRecord(d=today()){
+ editing=null;
+ $("form").reset();
+ $("date").value=d;
+ $("formTitle").textContent="収支登録";
+ preview();
+ show("entry");
+}
+function edit(id){
+ const r=records.find(x=>x.id===id);
+ if(!r)return;
+ editing=id;
+ ["date","shop","machine","invest","collect","memo"].forEach(k=>$(k).value=r[k]);
+ $("formTitle").textContent="収支を編集";
+ preview();
+ show("entry");
+}
+function remove(id){
+ if(confirm("この記録を削除しますか？")){
+  if(save(records.filter(r=>r.id!==id))){
+   if(editing===id)editing=null;
+   render();
+  }
  }
- [...records].sort((a,b)=>b.date.localeCompare(a.date)).forEach(r=>{
-  const div=document.createElement("div");
-  div.className="record";
-  const date=document.createElement("small");
-  date.textContent=r.date+" / "+r.shop;
-  const title=document.createElement("h3");
-  title.textContent=r.machine;
-  const net=document.createElement("strong");
-  net.textContent=format(r.collect-r.invest);
-  net.className=r.collect>=r.invest?"green":"red";
-  const memo=document.createElement("p");
-  memo.textContent=r.memo;
-  const btn=document.createElement("button");
-  btn.className="delete";
-  btn.textContent="削除";
-  btn.onclick=()=>{
-   if(confirm("この記録を削除しますか？")){
-    if(save(records.filter(x=>x.id!==r.id)))render();
-   }
-  };
-  div.append(date,title,net,memo,btn);
-  $("history").append(div);
- });
 }
-$("form").addEventListener("submit",e=>{
+function preview(){
+ amount("preview",Number($("collect").value)-Number($("invest").value));
+}
+$("invest").oninput=preview;
+$("collect").oninput=preview;
+$("form").onsubmit=e=>{
  e.preventDefault();
  const r={
-  id:Date.now().toString(),
+  id:editing||(
+   window.crypto&&crypto.randomUUID?
+   crypto.randomUUID():
+   Date.now()+"-"+Math.random()
+  ),
   date:$("date").value,
-  shop:$("shop").value,
-  machine:$("machine").value,
+  shop:$("shop").value.trim(),
+  machine:$("machine").value.trim(),
   invest:Number($("invest").value),
   collect:Number($("collect").value),
   memo:$("memo").value
  };
- if(save([...records,r])){
-  $("invest").value="";
-  $("collect").value="";
-  $("memo").value="";
-  render();
-  alert("保存しました！");
+ if(!valid(r)||!r.shop||!r.machine){
+  alert("入力内容を確認してください");
+  return;
  }
-});
+ const next=editing?
+ records.map(x=>x.id===editing?r:x):
+ [...records,r];
+ if(save(next)){
+  editing=null;
+  $("form").reset();
+  $("date").value=today();
+  $("formTitle").textContent="収支登録";
+  preview();
+  show("home");
+  alert("保存しました");
+ }
+};
+function element(tag,text,cls){
+ const el=document.createElement(tag);
+ el.textContent=text;
+ if(cls)el.className=cls;
+ return el;
+}
+function list(id,data){
+ const root=$(id);
+ root.replaceChildren();
+ if(!data.length){
+  root.append(element("p","記録がありません","notice"));
+  return;
+ }
+ [...data].sort((a,b)=>b.date.localeCompare(a.date)).forEach(r=>{
+  const div=element("div","","record");
+  div.append(
+   element("small",r.date+" / "+r.shop),
+   element("h3",r.machine),
+   element("strong",fmt(net(r)),color(net(r))),
+   element("p","投資 "+r.invest.toLocaleString()+" / 回収 "+r.collect.toLocaleString()+" 枚","notice")
+  );
+  if(r.memo)div.append(element("p",r.memo));
+  const actions=element("div","","actions");
+  const a=element("button","編集","secondary");
+  const b=element("button","削除","danger");
+  a.onclick=()=>edit(r.id);
+  b.onclick=()=>remove(r.id);
+  actions.append(a,b);
+  div.append(actions);
+  root.append(div);
+ });
+}
+function renderCalendar(){
+ const y=cursor.getFullYear();
+ const m=cursor.getMonth();
+ const prefix=dateStr(cursor).slice(0,7);
+ $("monthTitle").textContent=y+"年 "+(m+1)+"月";
+ amount("calendarTotal",sum(records.filter(r=>r.date.startsWith(prefix))));
+ const root=$("calendar");
+ root.replaceChildren();
+ ["日","月","火","水","木","金","土"].forEach(d=>root.append(element("div",d,"week")));
+ for(let i=0;i<cursor.getDay();i++)root.append(element("div","","blank"));
+ const days=new Date(y,m+1,0).getDate();
+ for(let d=1;d<=days;d++){
+  const date=dateStr(new Date(y,m,d));
+  const items=records.filter(r=>r.date===date);
+  const b=element("button",String(d),"day");
+  if(date===selectedDay)b.classList.add("selected");
+  if(items.length){
+   const n=sum(items);
+   b.append(element("small",(n>0?"+":"")+n.toLocaleString(),color(n)));
+  }
+  b.onclick=()=>{
+   selectedDay=date;
+   renderCalendar();
+  };
+  root.append(b);
+ }
+ $("dayTitle").textContent=selectedDay+" の記録";
+ list("dayRecords",records.filter(r=>r.date===selectedDay));
+}
+function moveMonth(n){
+ cursor.setMonth(cursor.getMonth()+n);
+ selectedDay=dateStr(cursor);
+ renderCalendar();
+}
+function renderAnalysis(){
+ const p=$("period").value;
+ const now=today();
+ const data=records.filter(r=>
+ p==="all"||
+ r.date.startsWith(now.slice(0,p==="month"?7:4))
+ );
+ amount("graphTotal",sum(data));
+ const byDay=new Map();
+ const byMachine=new Map();
+ data.forEach(r=>{
+  byDay.set(r.date,(byDay.get(r.date)||0)+net(r));
+  byMachine.set(r.machine,(byMachine.get(r.machine)||0)+net(r));
+ });
+ const stats=$("machineStats");
+ stats.replaceChildren();
+ if(!byMachine.size)stats.append(element("p","記録がありません","notice"));
+ [...byMachine].sort((a,b)=>a[0].localeCompare(b[0],"ja")).forEach(([name,n])=>{
+  const row=element("div","","record row");
+  row.append(element("span",name),element("strong",fmt(n),color(n)));
+  stats.append(row);
+ });
+ const graph=$("graph");
+ graph.replaceChildren();
+ if(!data.length){
+  graph.append(element("p","グラフに表示する記録がありません","notice"));
+  return;
+ }
+ let total=0;
+ const dates=[...byDay.keys()].sort();
+ const values=[0,...dates.map(d=>total+=byDay.get(d))];
+ const low=Math.min(0,...values);
+ const high=Math.max(0,...values);
+ const range=high-low||1;
+ const X=i=>55+i*250/(values.length-1);
+ const Y=v=>15+(high-v)*140/range;
+ const ns="http://www.w3.org/2000/svg";
+ function shape(tag,attrs,text){
+  const e=document.createElementNS(ns,tag);
+  Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));
+  if(text!==undefined)e.textContent=text;
+  return e;
+ }
+ const svg=shape("svg",{viewBox:"0 0 320 190"});
+ for(let i=0;i<=4;i++){
+  const v=high-range*i/4;
+  const y=Y(v);
+  svg.append(
+   shape("line",{x1:55,y1:y,x2:305,y2:y,stroke:"#42464d"}),
+   shape("text",{x:50,y:y+3,fill:"#a4a9b3","font-size":9,"text-anchor":"end"},Math.round(v).toLocaleString())
+  );
+ }
+ svg.append(shape("line",{x1:55,y1:Y(0),x2:305,y2:Y(0),stroke:"#a4a9b3","stroke-dasharray":"4 4"}));
+ svg.append(shape("polyline",{
+  points:values.map((v,i)=>X(i)+","+Y(v)).join(" "),
+  fill:"none",stroke:"#45db96","stroke-width":2.5,"stroke-linejoin":"round"
+ }));
+ svg.append(
+  shape("text",{x:55,y:178,fill:"#a4a9b3","font-size":10},"開始"),
+  shape("text",{x:305,y:178,fill:"#a4a9b3","font-size":10,"text-anchor":"end"},dates[dates.length-1])
+ );
+ graph.append(svg);
+}
+function backup(){
+ if(readError){
+  alert("読み込みエラーのためバックアップできません");
+  return;
+ }
+ const blob=new Blob([JSON.stringify({
+  app:"SLOT LOG",version:2,records
+ },null,2)],{type:"application/json"});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");
+ a.href=url;
+ a.download="slot-log-"+today()+".json";
+ document.body.append(a);
+ a.click();
+ a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+$("restoreFile").onchange=async e=>{
+ const file=e.target.files[0];
+ if(!file)return;
+ try{
+  const data=JSON.parse(await file.text());
+  if(data.app!=="SLOT LOG"||!validList(data.records))throw Error();
+  if(confirm("現在の記録を"+data.records.length+"件のバックアップで置き換えますか？")){
+   if(save(data.records,true)){
+    editing=null;
+    $("form").reset();
+    $("date").value=today();
+    $("formTitle").textContent="収支登録";
+    preview();
+    render();
+    alert("復元しました");
+   }
+  }
+ }catch(err){
+  alert("バックアップファイルを確認してください");
+ }
+ e.target.value="";
+};
+function render(){
+ const now=today();
+ amount("monthly",sum(records.filter(r=>r.date.startsWith(now.slice(0,7)))));
+ amount("yearly",sum(records.filter(r=>r.date.startsWith(now.slice(0,4)))));
+ amount("lifetime",sum(records));
+ amount("daily",sum(records.filter(r=>r.date===now)));
+ list("recent",[...records].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5));
+ list("allRecords",records);
+ $("recordCount").textContent="保存件数："+records.length+"件";
+ renderCalendar();
+ renderAnalysis();
+}
+$("date").value=today();
 render();
 </script>
 </body>
 </html>
+
