@@ -812,5 +812,750 @@ changeMode();
 changeType();
 render();
 </script>
+
+<style>
+.setting-mark{
+ display:block;
+ color:#eac15c;
+ font-size:9px;
+ margin-top:3px;
+}
+.setting-tag{
+ display:inline-block;
+ padding:5px 9px;
+ border-radius:7px;
+ background:#101114;
+ font-size:12px;
+ font-weight:bold;
+}
+.rank4{color:#eac15c}
+.rank5{color:#ff9e45}
+.rank6{color:#e4a4ff}
+.estimated{color:#a4a9b3}
+.setting-number{
+ font-size:25px;
+ font-weight:bold;
+ margin:10px 0;
+}
+.setting-summary{
+ font-size:12px;
+ color:#eac15c;
+}
+#settingPage select{
+ font-size:16px;
+}
+nav button{
+ font-size:9px;
+}
+</style>
+
+<script>
+(()=>{
+"use strict";
+
+const settingKey="slotlog_settings_v4";
+let observations=[];
+let observationError=false;
+let editingObservation=null;
+
+function validObservation(r){
+ return r &&
+ typeof r.id==="string" &&
+ dateOK(r.date) &&
+ typeof r.shop==="string" &&
+ r.shop.trim() &&
+ typeof r.machine==="string" &&
+ r.machine.trim() &&
+ typeof r.number==="string" &&
+ r.number.trim() &&
+ ["4","5","6"].includes(r.rank) &&
+ ["confirmed","estimated"].includes(r.certainty) &&
+ ["self","friend","sns","other"].includes(r.source) &&
+ typeof r.evidence==="string" &&
+ typeof r.memo==="string";
+}
+
+function validObservations(a){
+ return Array.isArray(a) &&
+ a.every(validObservation) &&
+ new Set(a.map(r=>r.id)).size===a.length;
+}
+
+try{
+ observations=JSON.parse(
+  localStorage.getItem(settingKey)||"[]"
+ );
+ if(!validObservations(observations))throw Error();
+}catch(e){
+ observations=[];
+ observationError=true;
+ alert("確認台データの読み込みに失敗しました");
+}
+
+function saveObservations(next,restore=false){
+ if(observationError&&!restore){
+  alert("読み込みエラーのため保存できません");
+  return false;
+ }
+ if(!validObservations(next)){
+  alert("確認台データの形式が正しくありません");
+  return false;
+ }
+ try{
+  localStorage.setItem(
+   settingKey,JSON.stringify(next)
+  );
+  observations=next;
+  observationError=false;
+  return true;
+ }catch(e){
+  alert("確認台データの保存に失敗しました");
+  return false;
+ }
+}
+
+document.querySelector(".subtitle").textContent=
+ "RECORD. MANAGE. REVIEW. / V0.4";
+
+const page=document.createElement("section");
+page.id="settingPage";
+page.className="page";
+
+page.innerHTML=`
+<div class="card">
+ <h2 id="obsFormTitle">高設定確認台の登録</h2>
+ <form id="obsForm">
+  <label>日付</label>
+  <input id="obsDate" type="date" required>
+
+  <label>店舗名</label>
+  <input id="obsShop" list="obsShops"
+   maxlength="100" required>
+  <datalist id="obsShops"></datalist>
+
+  <label>機種名</label>
+  <input id="obsMachine" list="obsMachines"
+   maxlength="100" required>
+  <datalist id="obsMachines"></datalist>
+
+  <label>台番号</label>
+  <input id="obsNumber" inputmode="numeric"
+   maxlength="20" placeholder="例：874" required>
+
+  <label>設定区分</label>
+  <select id="obsRank">
+   <option value="4">設定4以上</option>
+   <option value="5">設定5以上</option>
+   <option value="6">設定6</option>
+  </select>
+
+  <label>情報の確実性</label>
+  <select id="obsCertainty">
+   <option value="confirmed">確定情報</option>
+   <option value="estimated">推測情報</option>
+  </select>
+
+  <label>確認根拠</label>
+  <input id="obsEvidence" maxlength="200"
+   placeholder="例：金トロフィー">
+
+  <label>情報源</label>
+  <select id="obsSource">
+   <option value="self">本人確認</option>
+   <option value="friend">友人情報</option>
+   <option value="sns">SNS情報</option>
+   <option value="other">その他</option>
+  </select>
+
+  <label>メモ</label>
+  <textarea id="obsMemo" rows="3"
+   maxlength="2000"
+   placeholder="補足情報など"></textarea>
+
+  <button type="submit" class="full">
+   確認台を保存
+  </button>
+  <button type="button"
+   id="obsReset" class="secondary full">
+   入力をリセット
+  </button>
+ </form>
+</div>
+
+<div class="card">
+ <h2>過去の確認台を検索</h2>
+
+ <label>キーワード</label>
+ <input id="obsSearch"
+  placeholder="店舗・機種・台番号・根拠">
+
+ <div class="grid">
+  <div>
+   <label>開始日</label>
+   <input id="obsFrom" type="date">
+  </div>
+  <div>
+   <label>終了日</label>
+   <input id="obsTo" type="date">
+  </div>
+ </div>
+
+ <label>設定区分</label>
+ <select id="obsFilterRank">
+  <option value="">すべて</option>
+  <option value="4">設定4以上の記録</option>
+  <option value="5">設定5以上の記録</option>
+  <option value="6">設定6の記録</option>
+ </select>
+
+ <label>情報の確実性</label>
+ <select id="obsFilterCertainty">
+  <option value="">すべて</option>
+  <option value="confirmed">確定情報のみ</option>
+  <option value="estimated">推測情報のみ</option>
+ </select>
+
+ <div id="obsCount" class="notice"></div>
+ <div id="obsList"></div>
+</div>
+`;
+
+document.querySelector("nav").before(page);
+
+const navButton=document.createElement("button");
+navButton.dataset.page="settingPage";
+navButton.innerHTML="<span>★</span>確認台";
+navButton.onclick=()=>show("settingPage");
+
+document.querySelector(
+ 'nav button[data-page="settings"]'
+).before(navButton);
+
+const calendarCard=document.createElement("div");
+calendarCard.className="card";
+calendarCard.innerHTML=`
+<h2>高設定確認台</h2>
+<div id="calendarObsSummary"
+ class="setting-summary"></div>
+<div id="calendarObsList"></div>
+<button id="calendarObsAdd" class="full">
+ ＋ この日の確認台を登録
+</button>
+`;
+
+$("calendarPage").append(calendarCard);
+
+const homeCard=document.createElement("div");
+homeCard.className="card";
+homeCard.style.marginTop="16px";
+homeCard.innerHTML=`
+<h2>高設定確認記録</h2>
+<div class="label">今月の確認台記録</div>
+<div id="obsMonthly" class="total green">0件</div>
+<div id="obsMonthlyDetail" class="notice"></div>
+<button id="obsHomeAdd" class="full">
+ ＋ 確認台を登録
+</button>
+<button id="obsHomeSearch"
+ class="secondary full">
+ 過去の確認台を検索
+</button>
+`;
+
+$("home").append(homeCard);
+
+function resetObservation(d=today()){
+ editingObservation=null;
+ $("obsForm").reset();
+ $("obsDate").value=d;
+ $("obsFormTitle").textContent=
+  "高設定確認台の登録";
+}
+
+function openObservation(d=today()){
+ resetObservation(d);
+ show("settingPage");
+}
+
+$("obsReset").onclick=()=>resetObservation();
+$("obsHomeAdd").onclick=()=>openObservation();
+$("obsHomeSearch").onclick=()=>{
+ show("settingPage");
+ $("obsSearch").scrollIntoView({
+  behavior:"smooth"
+ });
+};
+
+$("calendarObsAdd").onclick=()=>{
+ openObservation(selectedDay);
+};
+
+function rankText(r){
+ if(r.certainty==="estimated"){
+  return r.rank==="6"?
+   "設定6推測":
+   "設定"+r.rank+"以上推測";
+ }
+ return r.rank==="6"?
+  "6確定":
+  r.rank+"以上確定";
+}
+
+function sourceText(s){
+ return {
+  self:"本人確認",
+  friend:"友人情報",
+  sns:"SNS情報",
+  other:"その他"
+ }[s]||"その他";
+}
+
+function editObservation(id){
+ const r=observations.find(x=>x.id===id);
+ if(!r)return;
+
+ editingObservation=id;
+
+ const fields={
+  obsDate:r.date,
+  obsShop:r.shop,
+  obsMachine:r.machine,
+  obsNumber:r.number,
+  obsRank:r.rank,
+  obsCertainty:r.certainty,
+  obsEvidence:r.evidence,
+  obsSource:r.source,
+  obsMemo:r.memo
+ };
+
+ Object.entries(fields).forEach(([k,v])=>{
+  $(k).value=v;
+ });
+
+ $("obsFormTitle").textContent=
+  "確認台の記録を編集";
+
+ show("settingPage");
+}
+
+function deleteObservation(id){
+ if(!confirm("この確認台記録を削除しますか？")){
+  return;
+ }
+
+ if(saveObservations(
+  observations.filter(r=>r.id!==id)
+ )){
+  if(editingObservation===id){
+   resetObservation();
+  }
+  render();
+ }
+}
+
+$("obsForm").onsubmit=e=>{
+ e.preventDefault();
+
+ const r={
+  id:editingObservation||uid(),
+  date:$("obsDate").value,
+  shop:$("obsShop").value.trim(),
+  machine:$("obsMachine").value.trim(),
+  number:$("obsNumber").value.trim(),
+  rank:$("obsRank").value,
+  certainty:$("obsCertainty").value,
+  evidence:$("obsEvidence").value.trim(),
+  source:$("obsSource").value,
+  memo:$("obsMemo").value
+ };
+
+ if(!validObservation(r)){
+  alert("入力内容を確認してください");
+  return;
+ }
+
+ if(r.certainty==="confirmed"&&!r.evidence){
+  alert("確定情報の場合は確認根拠を入力してください");
+  return;
+ }
+
+ const others=observations.filter(
+  x=>x.id!==editingObservation
+ );
+
+ const duplicate=others.find(x=>
+  x.date===r.date &&
+  x.shop===r.shop &&
+  x.number===r.number
+ );
+
+ if(duplicate){
+  alert("同じ日・店舗・台番号の記録があります。既存記録を編集してください。");
+  return;
+ }
+
+ if(saveObservations([...others,r])){
+  resetObservation(r.date);
+  render();
+  alert("確認台を保存しました");
+ }
+};
+
+function observationList(id,data){
+ const root=$(id);
+ root.replaceChildren();
+
+ if(!data.length){
+  root.append(
+   element("p","確認台の記録がありません","notice")
+  );
+  return;
+ }
+
+ [...data].sort((a,b)=>
+  b.date.localeCompare(a.date)||
+  a.shop.localeCompare(b.shop,"ja")||
+  a.number.localeCompare(
+   b.number,"ja",{numeric:true}
+  )
+ ).forEach(r=>{
+  const div=element("div","","record");
+
+  div.append(
+   element("small",r.date+" / "+r.shop),
+   element("h3",r.machine)
+  );
+
+  const row=element("div","","row");
+
+  row.append(
+   element("div",r.number+"番台","setting-number"),
+   element(
+    "span",
+    rankText(r),
+    "setting-tag "+
+    (r.certainty==="estimated"?
+     "estimated":"rank"+r.rank)
+   )
+  );
+
+  div.append(row);
+
+  div.append(element(
+   "p",
+   "確認根拠："+(r.evidence||"未入力"),
+   "notice"
+  ));
+
+  div.append(element(
+   "p",
+   "情報源："+sourceText(r.source),
+   "notice"
+  ));
+
+  if(r.memo){
+   div.append(element("p",r.memo));
+  }
+
+  const actions=element("div","","actions");
+  const editButton=element(
+   "button","編集","secondary"
+  );
+  const deleteButton=element(
+   "button","削除","danger"
+  );
+
+  editButton.onclick=()=>editObservation(r.id);
+  deleteButton.onclick=()=>deleteObservation(r.id);
+
+  actions.append(editButton,deleteButton);
+  div.append(actions);
+  root.append(div);
+ });
+}
+
+function renderObservationSearch(){
+ const q=$("obsSearch").value
+  .trim().toLowerCase();
+
+ const from=$("obsFrom").value;
+ const to=$("obsTo").value;
+ const rank=$("obsFilterRank").value;
+ const certainty=$("obsFilterCertainty").value;
+
+ const data=observations.filter(r=>{
+  const text=[
+   r.shop,r.machine,r.number,
+   r.evidence,r.memo
+  ].join(" ").toLowerCase();
+
+  return (!q||text.includes(q)) &&
+   (!from||r.date>=from) &&
+   (!to||r.date<=to) &&
+   (!rank||r.rank===rank) &&
+   (!certainty||r.certainty===certainty);
+ });
+
+ $("obsCount").textContent=
+  data.length+"件の記録";
+
+ observationList("obsList",data);
+}
+
+[
+ "obsSearch","obsFrom","obsTo",
+ "obsFilterRank","obsFilterCertainty"
+].forEach(id=>{
+ $(id).addEventListener(
+  "input",renderObservationSearch
+ );
+ $(id).addEventListener(
+  "change",renderObservationSearch
+ );
+});
+
+function renderObservationCalendar(){
+ const prefix=dateStr(cursor).slice(0,7);
+
+ document.querySelectorAll(
+  "#calendar .day"
+ ).forEach(b=>{
+  const day=Number(b.firstChild.textContent);
+
+  const date=prefix+"-"+
+   String(day).padStart(2,"0");
+
+  const count=observations.filter(
+   r=>r.date===date
+  ).length;
+
+  const previous=b.querySelector(".setting-mark");
+  if(previous)previous.remove();
+
+  if(count){
+   b.append(element(
+    "span","★"+count,"setting-mark"
+   ));
+  }
+ });
+
+ const data=observations.filter(
+  r=>r.date===selectedDay
+ );
+
+ $("calendarObsSummary").textContent=
+  selectedDay+" / "+data.length+"件";
+
+ observationList("calendarObsList",data);
+}
+
+function renderObservationHome(){
+ const month=today().slice(0,7);
+
+ const data=observations.filter(
+  r=>r.date.startsWith(month)
+ );
+
+ $("obsMonthly").textContent=data.length+"件";
+
+ const confirmed=data.filter(
+  r=>r.certainty==="confirmed"
+ );
+
+ const count=rank=>confirmed.filter(
+  r=>r.rank===rank
+ ).length;
+
+ $("obsMonthlyDetail").textContent=
+  "4以上："+count("4")+"件 / "+
+  "5以上："+count("5")+"件 / "+
+  "6確定："+count("6")+"件 / "+
+  "推測："+(data.length-confirmed.length)+"件";
+}
+
+function renderObservationSuggestions(){
+ const shops=[
+  ...state.shops.map(s=>s.name),
+  ...state.records.map(r=>r.shop),
+  ...observations.map(r=>r.shop)
+ ];
+
+ const machines=[
+  ...state.records.filter(
+   r=>r.mode==="machine"
+  ).map(r=>r.machine),
+  ...observations.map(r=>r.machine)
+ ];
+
+ [
+  ["obsShops",shops],
+  ["obsMachines",machines]
+ ].forEach(([id,values])=>{
+  $(id).replaceChildren();
+
+  [...new Set(values)].forEach(v=>{
+   const o=document.createElement("option");
+   o.value=v;
+   $(id).append(o);
+  });
+ });
+}
+
+const originalCalendar=renderCalendar;
+
+renderCalendar=function(){
+ originalCalendar();
+ renderObservationCalendar();
+};
+
+const originalRender=render;
+
+render=function(){
+ originalRender();
+ renderObservationSearch();
+ renderObservationHome();
+ renderObservationSuggestions();
+
+ $("recordCount").textContent=
+  "収支記録："+state.records.length+"件 / "+
+  "店舗："+state.shops.length+"件 / "+
+  "確認台："+observations.length+"件";
+};
+
+window.backup=function(){
+ if(readError||observationError){
+  alert("読み込みエラーのためバックアップできません");
+  return;
+ }
+
+ const data={
+  app:"SLOT LOG",
+  version:4,
+  ...state,
+  observations
+ };
+
+ const blob=new Blob(
+  [JSON.stringify(data,null,2)],
+  {type:"application/json"}
+ );
+
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");
+
+ a.href=url;
+ a.download="slot-log-v4-"+today()+".json";
+
+ document.body.append(a);
+ a.click();
+ a.remove();
+
+ setTimeout(()=>{
+  URL.revokeObjectURL(url);
+ },30000);
+};
+
+$("restoreFile").onchange=async e=>{
+ const file=e.target.files[0];
+ if(!file)return;
+
+ try{
+  const data=JSON.parse(await file.text());
+
+  if(data.app!=="SLOT LOG")throw Error();
+
+  let next;
+  let nextObs=observations;
+
+  if(data.version===2){
+   next={
+    records:migrate(data.records),
+    shops:[],
+    budget:0
+   };
+  }else if(
+   data.version===3||data.version===4
+  ){
+   next={
+    records:data.records,
+    shops:data.shops,
+    budget:data.budget
+   };
+
+   if(data.version===4){
+    nextObs=data.observations;
+   }
+  }else throw Error();
+
+  if(
+   !validState(next)||
+   !validObservations(nextObs)
+  )throw Error();
+
+  const message=data.version===4?
+   "収支・店舗・予算・確認台の全データを置き換えますか？":
+   "収支・店舗・予算を復元します。確認台の記録は保持します。続行しますか？";
+
+  if(!confirm(message))return;
+
+  const oldState=state;
+  const oldReadError=readError;
+
+  if(!save(next,true))return;
+
+  if(!saveObservations(nextObs,true)){
+   const rolledBack=save(oldState,true);
+   readError=oldReadError;
+   alert(rolledBack?
+    "復元に失敗したため収支データを元に戻しました":
+    "復元に失敗しました。バックアップを確認してください"
+   );
+   render();
+   return;
+  }
+
+  editing=null;
+  resetShop();
+  resetObservation();
+
+  $("form").reset();
+  $("date").value=today();
+  $("budgetInput").value=state.budget;
+  $("formTitle").textContent="収支登録";
+
+  changeMode();
+  changeType();
+  render();
+
+  alert("復元しました");
+
+ }catch(err){
+  alert("バックアップファイルを確認してください");
+ }finally{
+  e.target.value="";
+ }
+};
+
+const settingsCards=$("settings")
+ .querySelectorAll(".card");
+
+const versionCard=settingsCards[
+ settingsCards.length-1
+];
+
+versionCard.replaceChildren(
+ element("h2","SLOT LOG"),
+ element("p","Version 0.4"),
+ element("p",
+  "収支管理・貯メダル管理・高設定確認記録",
+  "notice")
+);
+
+resetObservation();
+render();
+
+})();
+</script>
 </body>
 </html>
+
