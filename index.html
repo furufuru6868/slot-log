@@ -1,0 +1,158 @@
+ 
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#101114">
+<title>SLOT LOG</title>
+<style>
+*{box-sizing:border-box}
+body{background:#101114;color:#fff;font-family:-apple-system,BlinkMacSystemFont,sans-serif;margin:0;padding:20px}
+h1{letter-spacing:3px;margin-bottom:4px}
+.subtitle{color:#45db96;font-size:11px;letter-spacing:2px;margin-bottom:24px}
+.card{background:#202329;border-radius:16px;padding:18px;margin-bottom:16px}
+.label{color:#a4a9b3;font-size:13px}
+.total{font-size:36px;font-weight:bold;margin:12px 0}
+.green{color:#45db96}
+.red{color:#ff7171}
+input,button{font:inherit;width:100%;padding:12px;border-radius:9px;margin:6px 0 12px}
+input{background:#101114;color:#fff;border:1px solid #42464d}
+button{background:#45db96;color:#101114;border:0;font-weight:bold}
+.record{border-bottom:1px solid #42464d;padding:12px 0;overflow-wrap:anywhere}
+.record small{color:#a4a9b3}
+.delete{background:#35383e;color:#ff7171;width:auto;font-size:12px;padding:8px}
+</style>
+</head>
+<body>
+<h1>SLOT LOG</h1>
+<div class="subtitle">RECORD. MANAGE. REVIEW.</div>
+
+<div class="card">
+<div class="label">今月のメダル収支</div>
+<div id="monthly" class="total">0 枚</div>
+<div class="label">年間収支</div>
+<h2 id="yearly">0 枚</h2>
+<div class="label">生涯収支</div>
+<h2 id="lifetime">0 枚</h2>
+</div>
+
+<div class="card">
+<h2>収支登録</h2>
+<form id="form">
+<label>日付</label>
+<input id="date" type="date" required>
+<label>店舗名</label>
+<input id="shop" placeholder="店舗名を入力" required>
+<label>機種名</label>
+<input id="machine" placeholder="機種名を入力" required>
+<label>投資枚数</label>
+<input id="invest" type="number" min="0" step="1" required>
+<label>回収枚数</label>
+<input id="collect" type="number" min="0" step="1" required>
+<label>メモ</label>
+<input id="memo" placeholder="自由記入">
+<button type="submit">＋ 収支を保存</button>
+</form>
+</div>
+
+<div class="card">
+<h2>収支履歴</h2>
+<div id="history"></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const key = "slotlog_records_v1";
+let records = [];
+try {
+ records = JSON.parse(localStorage.getItem(key) || "[]");
+} catch(e) {
+ alert("保存データを読み込めませんでした");
+}
+function today(){
+ const d = new Date();
+ return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
+}
+$("date").value = today();
+function save(next){
+ try{
+  localStorage.setItem(key,JSON.stringify(next));
+  records=next;
+  return true;
+ }catch(e){
+  alert("保存できませんでした");
+  return false;
+ }
+}
+function format(n){
+ return (n>0?"+":"")+n.toLocaleString()+" 枚";
+}
+function display(id,n){
+ $(id).textContent=format(n);
+ $(id).className=(id==="monthly"?"total ":"")+(n>=0?"green":"red");
+}
+function render(){
+ const now=today();
+ let month=0,year=0,all=0;
+ records.forEach(r=>{
+  const n=r.collect-r.invest;
+  all+=n;
+  if(r.date.startsWith(now.slice(0,4)))year+=n;
+  if(r.date.startsWith(now.slice(0,7)))month+=n;
+ });
+ display("monthly",month);
+ display("yearly",year);
+ display("lifetime",all);
+ $("history").replaceChildren();
+ if(!records.length){
+  $("history").textContent="まだ記録がありません";
+ }
+ [...records].sort((a,b)=>b.date.localeCompare(a.date)).forEach(r=>{
+  const div=document.createElement("div");
+  div.className="record";
+  const date=document.createElement("small");
+  date.textContent=r.date+" / "+r.shop;
+  const title=document.createElement("h3");
+  title.textContent=r.machine;
+  const net=document.createElement("strong");
+  net.textContent=format(r.collect-r.invest);
+  net.className=r.collect>=r.invest?"green":"red";
+  const memo=document.createElement("p");
+  memo.textContent=r.memo;
+  const btn=document.createElement("button");
+  btn.className="delete";
+  btn.textContent="削除";
+  btn.onclick=()=>{
+   if(confirm("この記録を削除しますか？")){
+    if(save(records.filter(x=>x.id!==r.id)))render();
+   }
+  };
+  div.append(date,title,net,memo,btn);
+  $("history").append(div);
+ });
+}
+$("form").addEventListener("submit",e=>{
+ e.preventDefault();
+ const r={
+  id:Date.now().toString(),
+  date:$("date").value,
+  shop:$("shop").value,
+  machine:$("machine").value,
+  invest:Number($("invest").value),
+  collect:Number($("collect").value),
+  memo:$("memo").value
+ };
+ if(save([...records,r])){
+  $("invest").value="";
+  $("collect").value="";
+  $("memo").value="";
+  render();
+  alert("保存しました！");
+ }
+});
+render();
+</script>
+</body>
+</html>
